@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<title>Mes Voyages</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #181b22;
+    --panel-2: #1f232c;
+    --border: #2a2f3a;
+    --text: #e7e9ee;
+    --muted: #9aa3b2;
+    --accent: #ff6b4a;
+    --accent-2: #4ab3ff;
+    --green: #34d399;
+    --radius: 14px;
+    --shadow: 0 8px 30px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html {
+    height: 100%;
+    height: -webkit-fill-available;
+  }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1200px 600px at 80% -10%, #1d2430 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding:
+      env(safe-area-inset-top, 0px)
+      env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  body.modal-open { overflow: hidden; position: fixed; width: 100%; }
+  header.top {
+    flex: 0 0 auto; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background: rgba(15,17,21,.92);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: .3px; min-width: 0; }
+  .brand .dot { width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, var(--accent), #ff9f7a); display: grid; place-items: center; box-shadow: var(--shadow); font-size: 15px; }
+  .container { width: 100%; max-width: 1080px; margin: 0 auto; padding: 12px 16px; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #listView { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #detailView { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: block; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; flex: 0 0 auto; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; }
+  .stat .n { font-size: 21px; font-weight: 800; }
+  .stat .l { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  button {
+    font-family: inherit; cursor: pointer; border: none; border-radius: 10px; font-weight: 600;
+    transition: .15s; touch-action: manipulation; min-height: 44px;
+  }
+  .btn-primary { background: var(--accent); color: #1a0e09; padding: 11px 18px; font-size: 16px; white-space: nowrap; }
+  .btn-ghost { background: var(--panel-2); color: var(--text); padding: 10px 14px; border: 1px solid var(--border); font-size: 16px; }
+  .btn-danger { background: transparent; color: #ff7676; padding: 10px 12px; border: 1px solid #43262a; font-size: 16px; }
+  .btn-sm { padding: 8px 12px; font-size: 14px; min-height: 36px; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover { filter: brightness(1.07); transform: translateY(-1px); }
+    .btn-ghost:hover { border-color: var(--accent-2); }
+    .btn-danger:hover { background: #2a1718; }
+  }
+  .btn-primary:active, .btn-ghost:active { transform: scale(.98); opacity: .92; }
+
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; flex: 0 0 auto; }
+  .section-head h2 { margin: 0; font-size: 18px; }
+
+  .trip-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px,1fr)); gap: 14px;
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; padding-right: 4px;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  }
+  .trip-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; cursor: pointer; transition: .18s; height: fit-content; touch-action: manipulation; }
+  @media (hover: hover) and (pointer: fine) {
+    .trip-card:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: var(--shadow); }
+  }
+  .trip-card:active { transform: scale(.985); border-color: var(--accent); }
+  .trip-cover { height: 92px; background: linear-gradient(135deg, #2b3340, #1a1f29); display: grid; place-items: center; color: var(--muted); font-size: 32px; position: relative; }
+  .trip-cover img { width: 100%; height: 100%; object-fit: cover; }
+  .trip-body { padding: 11px 14px 13px; }
+  .trip-body h3 { margin: 0 0 4px; font-size: 17px; }
+  .trip-meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; background: var(--panel-2); border: 1px solid var(--border); padding: 4px 9px; border-radius: 20px; font-size: 12px; }
+
+  .empty { text-align: center; padding: 40px 20px; color: var(--muted); border: 2px dashed var(--border); border-radius: var(--radius); }
+  .empty .big { font-size: 44px; margin-bottom: 10px; }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5,7,10,.82);
+    -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 0; overflow: hidden; z-index: 50;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 18px 18px 0 0;
+    width: 100%; max-width: 640px; max-height: 92dvh; max-height: 92vh;
+    box-shadow: var(--shadow); animation: pop .18s ease;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-body { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; flex: 1 1 auto; }
+  @keyframes pop { from { transform: scale(.97); opacity: 0; } }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+  .modal-head h2 { margin: 0; font-size: 19px; }
+  .modal-body { padding: 22px; }
+  .x { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); width: 44px; height: 44px; border-radius: 9px; font-size: 22px; flex-shrink: 0; }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; font-weight: 600; }
+  input, select, textarea {
+    width: 100%; background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 12px; border-radius: 10px; font-size: 16px; font-family: inherit;
+  }
+  input:not([type="file"]), textarea { -webkit-appearance: none; appearance: none; }
+  input[type="date"], input[type="number"], input[type="file"] { font-size: 16px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent-2); }
+  textarea { resize: vertical; min-height: 80px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+  /* Detail view */
+  .detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; }
+  .back { display: inline-flex; align-items: center; gap: 7px; background: none; color: var(--muted); padding: 6px 0; margin-bottom: 14px; }
+  .back:hover { color: var(--text); }
+  .detail-title { font-size: clamp(22px, 6vw, 30px); font-weight: 800; margin: 0; line-height: 1.15; }
+  .detail-sub { color: var(--muted); margin-top: 6px; }
+
+  .timeline { position: relative; margin-top: 26px; padding-left: 6px; }
+  .step { position: relative; padding: 0 0 8px 38px; }
+  .step::before { content: ""; position: absolute; left: 11px; top: 26px; bottom: -8px; width: 2px; background: var(--border); }
+  .step:last-child::before { display: none; }
+  .step .node { position: absolute; left: 0; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; font-size: 12px; box-shadow: 0 0 0 4px rgba(255,107,74,.15); }
+  .step-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+  .step-card h4 { margin: 0; font-size: 17px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .transport-link { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; margin: 2px 0 14px 38px; }
+  .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .photos img { width: 84px; height: 84px; object-fit: cover; border-radius: 9px; border: 1px solid var(--border); cursor: pointer; }
+  .note { color: #c7cdd9; font-size: 14px; line-height: 1.55; white-space: pre-wrap; margin-top: 8px; }
+  .mini-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(0,0,0,.9); display: none; place-items: center;
+    z-index: 80; padding: max(30px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .lightbox.show { display: grid; }
+  .lightbox img { max-width: 92vw; max-height: 88vh; border-radius: 10px; }
+
+  /* Cartes Leaflet */
+  .trip-map { height: 420px; width: 100%; border-radius: 14px; border: 1px solid var(--border); margin: 18px 0 6px; z-index: 1; flex-shrink: 0; }
+  .step-map { height: 200px; width: 100%; border-radius: 12px; border: 1px solid var(--border); margin-top: 8px; z-index: 1; }
+  .leaflet-container { background: #0f1115; font-family: inherit; }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel-2); color: var(--text); }
+  .leaflet-popup-content { margin: 10px 12px; }
+  .map-pin span { display: grid; place-items: center; width: 30px; height: 30px; background: var(--accent); color: #1a0e09; font-weight: 800; font-size: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 2px 7px rgba(0,0,0,.55); }
+  .act-pin span { display: block; width: 16px; height: 16px; background: var(--accent-2); border: 2px solid #fff; border-radius: 50%; box-shadow: 0 1px 5px rgba(0,0,0,.55); }
+  .seg-pop b { display: block; margin-bottom: 9px; font-size: 14px; }
+  .seg-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg-opts button { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 7px 8px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .seg-opts button:hover { border-color: var(--accent); background: var(--accent); color: #1a0e09; }
+  .map-caption { color: var(--muted); font-size: 12px; margin: -2px 0 8px; }
+  .pop-btn { margin-top: 8px; background: var(--accent); color: #1a0e09; border: none; padding: 6px 10px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
+
+  /* Activités */
+  .acts { margin-top: 14px; border-top: 1px dashed var(--border); padding-top: 12px; }
+  .acts-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; font-size: 14px; color: var(--muted); font-weight: 700; }
+  .act { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .act-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; }
+  .acts-empty { color: var(--muted); font-size: 13px; padding: 4px 0 2px; }
+  .ideas { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 2px; }
+  .idea { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 7px 11px; border-radius: 20px; font-size: 13px; cursor: pointer; }
+  .idea:hover { border-color: var(--accent-2); background: var(--accent-2); color: #07121d; }
+
+  /* Autocomplétion du lieu */
+  .suggest-wrap { position: relative; }
+  .suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden auto; max-height: 230px; z-index: 10; box-shadow: var(--shadow); }
+  .suggest div { padding: 10px 12px; font-size: 14px; cursor: pointer; border-bottom: 1px solid var(--border); line-height: 1.35; }
+  .suggest div:last-child { border-bottom: none; }
+  .suggest div:active, .suggest div:hover { background: var(--accent); color: #1a0e09; }
+
+  .danger-zone { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .hidden { display: none !important; }
+  @media (max-width: 640px) {
+    header.top { flex-wrap: wrap; }
+    header.top .btn-primary { flex: 1 1 auto; justify-content: center; min-width: 0; }
+    .brand { flex: 1 1 100%; }
+    .stats { grid-template-columns: repeat(2,1fr); gap: 8px; }
+    .stat { padding: 10px 12px; }
+    .stat .n { font-size: 18px; }
+    .row, .row-3 { grid-template-columns: 1fr; }
+    .trip-grid { grid-template-columns: 1fr; gap: 12px; }
+    .detail-head { flex-direction: column; }
+    .detail-head > div:last-child { width: 100%; display: flex; gap: 8px; }
+    .detail-head > div:last-child button { flex: 1; }
+    .step-card h4 { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .step-card h4 > span { width: 100%; justify-content: flex-start; }
+    .act-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .trip-map { height: min(52vh, 340px); }
+    .step-map { height: 180px; }
+    .overlay { align-items: flex-end; }
+    .modal { border-radius: 16px 16px 0 0; max-height: 94dvh; }
+    .modal-head { padding: 14px 16px; }
+    .modal-body { padding: 16px; }
+    .modal-foot { position: sticky; bottom: 0; background: var(--panel); padding: 12px 0 4px; margin-top: 16px; border-top: 1px solid var(--border); }
+    .modal-foot button { flex: 1; }
+    .seg-opts { grid-template-columns: 1fr; }
+    .map-caption { font-size: 11px; line-height: 1.45; }
+    .photos img { width: 72px; height: 72px; }
+  }
+  @media (min-width: 641px) {
+    .overlay { align-items: flex-start; padding: 40px 16px; overflow-y: auto; }
+    .modal { border-radius: 18px; max-height: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot">✈</span> Mes Voyages</div>
+  <button class="btn-primary" onclick="openTripModal()">+ Nouveau voyage</button>
+</header>
+
+<div class="container">
+  <!-- LISTE -->
+  <div id="listView">
+    <div class="stats">
+      <div class="stat"><div class="n" id="statTrips">0</div><div class="l">Voyages</div></div>
+      <div class="stat"><div class="n" id="statNights">0</div><div class="l">Nuits cumulées</div></div>
+      <div class="stat"><div class="n" id="statSteps">0</div><div class="l">Étapes</div></div>
+      <div class="stat"><div class="n" id="statBudget">0 €</div><div class="l">Budget total</div></div>
+    </div>
+    <div class="section-head"><h2>Tous mes voyages</h2></div>
+    <div id="tripGrid" class="trip-grid"></div>
+    <div id="emptyState" class="empty hidden">
+      <div class="big">🗺️</div>
+      <p>Aucun voyage pour l'instant.<br>Clique sur « Nouveau voyage » pour commencer !</p>
+    </div>
+  </div>
+
+  <!-- DETAIL -->
+  <div id="detailView" class="hidden"></div>
+</div>
+
+<!-- MODAL VOYAGE -->
+<div class="overlay" id="tripOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="tripModalTitle">Nouveau voyage</h2>
+      <button class="x" onclick="closeModal('tripOverlay')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="tripId">
+      <label>Titre du voyage *</label>
+      <input id="tripName" placeholder="Ex : Roadtrip au Japon">
+      <label>Destination / Pays</label>
+      <input id="tripDest" placeholder="Ex : Japon">
+      <label>Point de départ (d'où tu pars)</label>
+      <div class="suggest-wrap">
+        <input id="tripOrigin" autocomplete="off" placeholder="Ex : Paris — tape puis choisis dans la liste">
+        <div id="originSuggest" class="suggest hidden"></div>
+      </div>
+      <input type="hidden" id="tripOriginLat"><input type="hidden" id="tripOriginLng">
+      <label>Type de voyage</label>
+      <select id="tripType">
+        <option value="voyage">✈️ Voyage</option>
+        <option value="roadtrip">🚐 Roadtrip (plusieurs étapes)</option>
+      </select>
+      <div class="row">
+        <div><label>Date de départ</label><input type="date" id="tripStart"></div>
+        <div><label>Date de retour</label><input type="date" id="tripEnd"></div>
+      </div>
+      <label>Photo de couverture (optionnel)</label>
+      <input type="file" id="tripCover" accept="image/*">
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('tripOverlay')">Annuler</button>
+        <button class="btn-primary" onclick="saveTrip()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ETAPE -->
+<div class="overlay" id="stepOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="stepModalTitle">Nouvelle étape</h2>
+      <button class="x" onclick="closeModal('stepOverlay')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="stepId">
+      <label>Lieu / Ville *</label>
+      <div class="suggest-wrap">
+        <input id="stepPlace" autocomplete="off" placeholder="Ex : Kyoto — tape puis choisis dans la liste">
+        <div id="placeSuggest" class="suggest hidden"></div>
+      </div>
+      <button type="button" class="btn-ghost btn-sm" style="margin-top:8px" onclick="geocodeStep()">🔍 Localiser sur la carte</button>
+      <div id="stepMap" class="step-map"></div>
+      <div id="stepGeoHint" style="color:var(--muted);font-size:12px;margin-top:6px">Clique sur la carte pour placer le repère, ou glisse-le pour l'ajuster 📍</div>
+      <input type="hidden" id="stepLat"><input type="hidden" id="stepLng">
+      <div class="row-3">
+        <div><label>Nuits</label><input type="number" id="stepNights" min="0" value="1"></div>
+        <div>
+          <label>Transport pour y aller</label>
+          <select id="stepTransport">
+            <option value="✈️ Avion">✈️ Avion</option>
+            <option value="🚆 Train">🚆 Train</option>
+            <option value="🚗 Voiture">🚗 Voiture</option>
+            <option value="🚌 Bus">🚌 Bus</option>
+            <option value="🚢 Bateau">🚢 Bateau</option>
+            <option value="🚲 Vélo">🚲 Vélo</option>
+            <option value="🚶 À pied">🚶 À pied</option>
+            <option value="🏍️ Moto">🏍️ Moto</option>
+          </select>
+        </div>
+        <div><label>Budget transport (€)</label><input type="number" id="stepBudget" min="0" step="0.01" placeholder="0"></div>
+      </div>
+      <label>Notes / Journal de bord</label>
+      <textarea id="stepNote" placeholder="Ce que tu as vu, mangé, ressenti..."></textarea>
+      <label>Photos</label>
+      <input type="file" id="stepPhotos" accept="image/*" multiple>
+      <div id="stepPhotoPreview" class="photos"></div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('stepOverlay')">Annuler</button>
+        <button class="btn-primary" onclick="saveStep()">Enregistrer l'étape</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL ACTIVITE -->
+<div class="overlay" id="activityOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="activityModalTitle">Nouvelle activité</h2>
+      <button class="x" onclick="closeModal('activityOverlay')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="actStepId">
+      <input type="hidden" id="actId">
+      <label>Activité / lieu à visiter *</label>
+      <div class="suggest-wrap">
+        <input id="actName" autocomplete="off" placeholder="Ex : Tour de Belém — tape ou choisis une proposition">
+        <div id="actSuggest" class="suggest hidden"></div>
+      </div>
+      <button type="button" class="btn-ghost btn-sm" style="margin-top:8px" onclick="loadActivityIdeas()">💡 Propositions d'activités dans la ville</button>
+      <div id="actIdeas" class="ideas"></div>
+      <div id="actMap" class="step-map"></div>
+      <input type="hidden" id="actLat"><input type="hidden" id="actLng">
+      <label>Budget (€)</label>
+      <input type="number" id="actBudget" min="0" step="0.01" placeholder="0">
+      <label>Notes</label>
+      <textarea id="actNote" placeholder="Détails, horaires, ressenti..."></textarea>
+      <label>Photos</label>
+      <input type="file" id="actPhotos" accept="image/*" multiple>
+      <div id="actPhotoPreview" class="photos"></div>
+      <div class="modal-foot">
+        <button class="btn-ghost" onclick="closeModal('activityOverlay')">Annuler</button>
+        <button class="btn-primary" onclick="saveActivity()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="this.classList.remove('show')"><img id="lightboxImg" src=""></div>
+
+<script>
+const STORE = "mesVoyages.v1";
+let data = load();
+let currentTripId = null;       // voyage ouvert en détail
+let pendingPhotos = [];         // photos en cours d'ajout dans le modal étape
+let tripMapInstance = null;     // carte Leaflet de la vue détail
+let stepMapInstance = null;     // mini-carte du modal étape
+let stepMarker = null;          // repère déplaçable du modal étape
+let actMapInstance = null;      // mini-carte du modal activité
+let actMarker = null;           // repère déplaçable du modal activité
+let currentIdeas = [];          // propositions d'activités en cours
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE)) || { trips: [] }; }
+  catch { return { trips: [] }; }
+}
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(data)); }
+  catch (e) { alert("Stockage plein ! Les photos prennent beaucoup de place. Essaie d'en mettre moins ou plus légères."); }
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const euro = n => (Math.round(n*100)/100).toLocaleString('fr-FR') + " €";
+
+function fileToDataURL(file, maxW = 1000) {
+  return new Promise(res => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const c = document.createElement('canvas');
+        c.width = img.width * scale; c.height = img.height * scale;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------- Calculs ---------- */
+function tripNights(t) {
+  const stepN = t.steps.reduce((s, e) => s + (+e.nights || 0), 0);
+  if (stepN > 0) return stepN;
+  if (t.start && t.end) {
+    const d = (new Date(t.end) - new Date(t.start)) / 86400000;
+    return d > 0 ? Math.round(d) : 0;
+  }
+  return 0;
+}
+const stepActivitiesBudget = e => (e.activities || []).reduce((s, a) => s + (+a.budget || 0), 0);
+const stepTotal = e => (+e.budget || 0) + stepActivitiesBudget(e);
+const tripBudget = t => t.steps.reduce((s, e) => s + stepTotal(e), 0);
+function tripRoute(t) {
+  const names = t.steps.map(e => e.place).filter(Boolean);
+  if (t.origin && t.origin.place) names.unshift('🏠 ' + t.origin.place);
+  return names.join(' → ');
+}
+const isRoadtrip = t => t.type === 'roadtrip' || t.steps.length > 1;
+
+function fmtDate(s) {
+  if (!s) return "";
+  return new Date(s).toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' });
+}
+
+/* ---------- Rendu liste ---------- */
+function renderList() {
+  const grid = document.getElementById('tripGrid');
+  const empty = document.getElementById('emptyState');
+  grid.innerHTML = "";
+  if (data.trips.length === 0) { empty.classList.remove('hidden'); }
+  else { empty.classList.add('hidden'); }
+
+  let totN = 0, totS = 0, totB = 0;
+  data.trips.forEach(t => {
+    totN += tripNights(t); totS += t.steps.length; totB += tripBudget(t);
+    const card = document.createElement('div');
+    card.className = 'trip-card';
+    card.onclick = () => openDetail(t.id);
+    const cover = t.cover
+      ? `<img src="${t.cover}" alt="">`
+      : `<span>🌍</span>`;
+    const dates = (t.start || t.end) ? `<span class="chip">📅 ${fmtDate(t.start)}${t.end ? ' → ' + fmtDate(t.end) : ''}</span>` : "";
+    card.innerHTML = `
+      <div class="trip-cover">${cover}</div>
+      <div class="trip-body">
+        <h3>${esc(t.name)} ${isRoadtrip(t) ? '<span class="chip" style="vertical-align:middle">🚐 Roadtrip</span>' : ''}</h3>
+        ${t.dest ? `<div style="color:var(--muted);font-size:14px">📍 ${esc(t.dest)}</div>` : ''}
+        ${isRoadtrip(t) && tripRoute(t) ? `<div style="color:var(--accent-2);font-size:13px;margin-top:6px">🛣️ ${esc(tripRoute(t))}</div>` : ''}
+        <div class="trip-meta">
+          <span class="chip">🌙 ${tripNights(t)} nuit${tripNights(t)>1?'s':''}</span>
+          <span class="chip">🧭 ${t.steps.length} étape${t.steps.length>1?'s':''}</span>
+          ${tripBudget(t) ? `<span class="chip">💰 ${euro(tripBudget(t))}</span>` : ''}
+        </div>
+        ${dates ? `<div class="trip-meta">${dates}</div>` : ''}
+      </div>`;
+    grid.appendChild(card);
+  });
+  document.getElementById('statTrips').textContent = data.trips.length;
+  document.getElementById('statNights').textContent = totN;
+  document.getElementById('statSteps').textContent = totS;
+  document.getElementById('statBudget').textContent = euro(totB);
+}
+
+/* ---------- Rendu détail ---------- */
+function openDetail(id) {
+  currentTripId = id;
+  const t = data.trips.find(x => x.id === id);
+  if (!t) return;
+  document.getElementById('listView').classList.add('hidden');
+  const dv = document.getElementById('detailView');
+  dv.classList.remove('hidden');
+  window.scrollTo(0,0);
+
+  let stepsHtml = "";
+  t.steps.forEach((e, i) => {
+    const photos = (e.photos || []).map(p => `<img src="${p}" onclick="lightbox('${p}')">`).join('');
+    const acts = e.activities || [];
+    const actsHtml = acts.map(a => `
+      <div class="act">
+        <div class="act-head">
+          <span>📌 ${esc(a.name)}</span>
+          <span style="display:flex;gap:6px;align-items:center">
+            ${a.budget ? `<span class="chip">💰 ${euro(+a.budget)}</span>` : ''}
+            <button class="btn-ghost btn-sm" onclick="openActivityModal('${e.id}','${a.id}')">✏️</button>
+            <button class="btn-danger btn-sm" onclick="deleteActivity('${e.id}','${a.id}')">×</button>
+          </span>
+        </div>
+        ${a.note ? `<div class="note">${esc(a.note)}</div>` : ''}
+        ${(a.photos && a.photos.length) ? `<div class="photos">${a.photos.map(p => `<img src="${p}" onclick="lightbox('${p}')">`).join('')}</div>` : ''}
+      </div>`).join('');
+    stepsHtml += `
+      ${i > 0 ? `<div class="transport-link">${esc(e.transport || '')} &nbsp;jusqu'à ${esc(e.place)}</div>` : ''}
+      <div class="step">
+        <div class="node">${i+1}</div>
+        <div class="step-card">
+          <h4>${esc(e.place)}
+            <span style="display:flex;gap:6px">
+              <button class="btn-ghost btn-sm" onclick="openStepModal('${e.id}')">Modifier</button>
+              <button class="btn-danger btn-sm" onclick="deleteStep('${e.id}')">Suppr.</button>
+            </span>
+          </h4>
+          <div class="mini-meta">
+            <span class="chip">🌙 ${e.nights||0} nuit${e.nights>1?'s':''}</span>
+            <span class="chip">${esc(e.transport||'')}</span>
+            ${e.budget ? `<span class="chip">🎫 ${euro(+e.budget)} transport</span>` : ''}
+            ${acts.length ? `<span class="chip">💰 ${euro(stepTotal(e))} total étape</span>` : ''}
+          </div>
+          ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
+          ${photos ? `<div class="photos">${photos}</div>` : ''}
+          <div class="acts">
+            <div class="acts-head">
+              <span>🎯 Activités / lieux autour de ${esc(e.place)}</span>
+              <button class="btn-ghost btn-sm" onclick="openActivityModal('${e.id}')">+ Activité</button>
+            </div>
+            ${actsHtml || '<div class="acts-empty">Aucune activité. Clique sur « + Activité » pour ajouter une visite, un resto…</div>'}
+          </div>
+        </div>
+      </div>`;
+  });
+  if (t.steps.length === 0) {
+    stepsHtml = `<div class="empty"><div class="big">🧭</div><p>Pas encore d'étape.<br>Ajoute ta première étape ci-dessous !</p></div>`;
+  }
+
+  dv.innerHTML = `
+    <button class="back" onclick="closeDetail()">← Retour aux voyages</button>
+    ${t.cover ? `<img src="${t.cover}" style="width:100%;height:220px;object-fit:cover;border-radius:14px;margin-bottom:18px">` : ''}
+    <div class="detail-head">
+      <div>
+        <h1 class="detail-title">${esc(t.name)}</h1>
+        <div class="detail-sub">
+          ${isRoadtrip(t) ? '🚐 Roadtrip &nbsp;·&nbsp; ' : ''}
+          ${t.dest ? '📍 ' + esc(t.dest) + ' &nbsp;·&nbsp; ' : ''}
+          ${(t.start||t.end) ? '📅 ' + fmtDate(t.start) + (t.end ? ' → ' + fmtDate(t.end) : '') : ''}
+        </div>
+        ${isRoadtrip(t) && tripRoute(t) ? `<div class="detail-sub" style="color:var(--accent-2);margin-top:8px">🛣️ ${esc(tripRoute(t))}</div>` : ''}
+        <div class="trip-meta" style="margin-top:14px">
+          <span class="chip">🌙 ${tripNights(t)} nuits au total</span>
+          <span class="chip">🧭 ${t.steps.length} étapes</span>
+          <span class="chip">💰 ${euro(tripBudget(t))}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-ghost" onclick="openTripModal('${t.id}')">✏️ Éditer</button>
+        <button class="btn-primary" onclick="openStepModal()">+ Étape</button>
+      </div>
+    </div>
+    <div id="tripMap" class="trip-map"></div>
+    <div class="map-caption">🛣️ Clique sur un trait du trajet pour choisir le mode de transport · ✈️ pointillés = avion, 🚢 = bateau, trait plein = route/train</div>
+    <div class="timeline">${stepsHtml}</div>
+    <div class="danger-zone">
+      <button class="btn-danger" onclick="deleteTrip('${t.id}')">🗑️ Supprimer ce voyage</button>
+    </div>`;
+  initTripMap(t);
+}
+function closeDetail() {
+  currentTripId = null;
+  document.getElementById('detailView').classList.add('hidden');
+  document.getElementById('listView').classList.remove('hidden');
+  renderList();
+}
+
+/* ---------- Modal voyage ---------- */
+function openTripModal(id) {
+  document.getElementById('tripCover').value = "";
+  if (id) {
+    const t = data.trips.find(x => x.id === id);
+    document.getElementById('tripModalTitle').textContent = "Modifier le voyage";
+    document.getElementById('tripId').value = t.id;
+    document.getElementById('tripName').value = t.name;
+    document.getElementById('tripDest').value = t.dest || "";
+    document.getElementById('tripType').value = t.type || "voyage";
+    document.getElementById('tripStart').value = t.start || "";
+    document.getElementById('tripEnd').value = t.end || "";
+    document.getElementById('tripOrigin').value = t.origin ? t.origin.place : "";
+    document.getElementById('tripOriginLat').value = (t.origin && t.origin.lat != null) ? t.origin.lat : "";
+    document.getElementById('tripOriginLng').value = (t.origin && t.origin.lng != null) ? t.origin.lng : "";
+  } else {
+    document.getElementById('tripModalTitle').textContent = "Nouveau voyage";
+    ['tripId','tripName','tripDest','tripStart','tripEnd','tripOrigin','tripOriginLat','tripOriginLng'].forEach(i => document.getElementById(i).value = "");
+    document.getElementById('tripType').value = "voyage";
+  }
+  hideSuggest(document.getElementById('originSuggest'));
+  showModal('tripOverlay');
+}
+async function saveTrip() {
+  const name = document.getElementById('tripName').value.trim();
+  if (!name) { alert("Donne un titre à ton voyage !"); return; }
+  const id = document.getElementById('tripId').value;
+  const coverFile = document.getElementById('tripCover').files[0];
+  let trip;
+  if (id) { trip = data.trips.find(x => x.id === id); }
+  else { trip = { id: uid(), steps: [], cover: "" }; data.trips.unshift(trip); }
+  trip.name = name;
+  trip.dest = document.getElementById('tripDest').value.trim();
+  trip.type = document.getElementById('tripType').value;
+  const oPlace = document.getElementById('tripOrigin').value.trim();
+  if (oPlace) {
+    const oLat = parseFloat(document.getElementById('tripOriginLat').value);
+    const oLng = parseFloat(document.getElementById('tripOriginLng').value);
+    trip.origin = { place: oPlace, lat: isNaN(oLat) ? null : oLat, lng: isNaN(oLng) ? null : oLng };
+    if (trip.origin.lat == null) {
+      const g = await geocode(oPlace);
+      if (g) { trip.origin.lat = g.lat; trip.origin.lng = g.lng; }
+    }
+  } else {
+    trip.origin = null;
+  }
+  trip.start = document.getElementById('tripStart').value;
+  trip.end = document.getElementById('tripEnd').value;
+  if (coverFile) trip.cover = await fileToDataURL(coverFile, 1200);
+  save();
+  closeModal('tripOverlay');
+  if (currentTripId) openDetail(currentTripId); else renderList();
+}
+
+/* ---------- Modal étape ---------- */
+function openStepModal(stepId) {
+  pendingPhotos = [];
+  document.getElementById('stepPhotos').value = "";
+  document.getElementById('stepPhotoPreview').innerHTML = "";
+  if (stepId) {
+    const t = data.trips.find(x => x.id === currentTripId);
+    const e = t.steps.find(s => s.id === stepId);
+    document.getElementById('stepModalTitle').textContent = "Modifier l'étape";
+    document.getElementById('stepId').value = e.id;
+    document.getElementById('stepPlace').value = e.place;
+    document.getElementById('stepNights').value = e.nights || 0;
+    document.getElementById('stepTransport').value = e.transport || "✈️ Avion";
+    document.getElementById('stepBudget').value = e.budget || "";
+    document.getElementById('stepNote').value = e.note || "";
+    document.getElementById('stepLat').value = (e.lat != null) ? e.lat : "";
+    document.getElementById('stepLng').value = (e.lng != null) ? e.lng : "";
+    pendingPhotos = [...(e.photos || [])];
+    renderPhotoPreview();
+  } else {
+    document.getElementById('stepModalTitle').textContent = "Nouvelle étape";
+    document.getElementById('stepId').value = "";
+    document.getElementById('stepPlace').value = "";
+    document.getElementById('stepNights').value = 1;
+    document.getElementById('stepTransport').value = "✈️ Avion";
+    document.getElementById('stepBudget').value = "";
+    document.getElementById('stepNote').value = "";
+    document.getElementById('stepLat').value = "";
+    document.getElementById('stepLng').value = "";
+  }
+  hideSuggest(document.getElementById('placeSuggest'));
+  document.getElementById('stepGeoHint').textContent = "Tape un lieu et choisis dans la liste, ou clique sur la carte 📍";
+  showModal('stepOverlay');
+  const la = parseFloat(document.getElementById('stepLat').value);
+  const ln = parseFloat(document.getElementById('stepLng').value);
+  initStepMap(isNaN(la) ? null : la, isNaN(ln) ? null : ln);
+}
+document.getElementById('stepPhotos').addEventListener('change', async (ev) => {
+  for (const f of ev.target.files) {
+    const url = await fileToDataURL(f, 1000);
+    pendingPhotos.push(url);
+  }
+  renderPhotoPreview();
+});
+/* Étape : choisir un lieu place le repère sur la mini-carte */
+attachAutocomplete('stepPlace', 'placeSuggest', 'stepGeoHint', r => {
+  document.getElementById('stepPlace').value = r.display_name.split(',')[0].trim();
+  setStepPin(+r.lat, +r.lon);
+  stepMapInstance.setView([+r.lat, +r.lon], 11);
+  document.getElementById('stepGeoHint').textContent = "Repère placé ✅ — glisse-le pour ajuster.";
+});
+
+/* Voyage : point de départ */
+attachAutocomplete('tripOrigin', 'originSuggest', null, r => {
+  document.getElementById('tripOrigin').value = r.display_name.split(',')[0].trim();
+  document.getElementById('tripOriginLat').value = r.lat;
+  document.getElementById('tripOriginLng').value = r.lon;
+});
+
+/* Activité : recherche d'un lieu, ciblée sur la ville de l'étape */
+attachAutocomplete('actName', 'actSuggest', null, r => {
+  document.getElementById('actName').value = r.display_name.split(',')[0].trim();
+  setActPin(+r.lat, +r.lon);
+  actMapInstance.setView([+r.lat, +r.lon], 13);
+}, () => {
+  const t = data.trips.find(x => x.id === currentTripId);
+  const step = t && t.steps.find(s => s.id === document.getElementById('actStepId').value);
+  return step ? step.place : '';
+});
+
+function renderPhotoPreview() {
+  document.getElementById('stepPhotoPreview').innerHTML = pendingPhotos
+    .map((p, i) => `<img src="${p}" title="Cliquer pour retirer" onclick="removePending(${i})">`).join('');
+}
+function removePending(i) { pendingPhotos.splice(i, 1); renderPhotoPreview(); }
+
+async function saveStep() {
+  const place = document.getElementById('stepPlace').value.trim();
+  if (!place) { alert("Indique le lieu de l'étape !"); return; }
+  const t = data.trips.find(x => x.id === currentTripId);
+  const id = document.getElementById('stepId').value;
+  let lat = parseFloat(document.getElementById('stepLat').value);
+  let lng = parseFloat(document.getElementById('stepLng').value);
+  if (isNaN(lat) || isNaN(lng)) {
+    const g = await geocode(place + (t.dest ? ', ' + t.dest : ''));
+    if (g) { lat = g.lat; lng = g.lng; }
+  }
+  const payload = {
+    place,
+    nights: +document.getElementById('stepNights').value || 0,
+    transport: document.getElementById('stepTransport').value,
+    budget: +document.getElementById('stepBudget').value || 0,
+    note: document.getElementById('stepNote').value.trim(),
+    lat: isNaN(lat) ? null : lat,
+    lng: isNaN(lng) ? null : lng,
+    photos: [...pendingPhotos]
+  };
+  if (id) {
+    const e = t.steps.find(s => s.id === id);
+    Object.assign(e, payload);
+  } else {
+    t.steps.push({ id: uid(), ...payload });
+  }
+  save();
+  closeModal('stepOverlay');
+  openDetail(currentTripId);
+}
+function deleteStep(stepId) {
+  if (!confirm("Supprimer cette étape ?")) return;
+  const t = data.trips.find(x => x.id === currentTripId);
+  t.steps = t.steps.filter(s => s.id !== stepId);
+  save();
+  openDetail(currentTripId);
+}
+function deleteTrip(id) {
+  if (!confirm("Supprimer définitivement ce voyage et toutes ses étapes ?")) return;
+  data.trips = data.trips.filter(x => x.id !== id);
+  save();
+  closeDetail();
+}
+
+/* ---------- Activités d'une étape ---------- */
+let actPendingPhotos = [];
+function openActivityModal(stepId, actId) {
+  actPendingPhotos = [];
+  document.getElementById('actPhotos').value = "";
+  document.getElementById('actPhotoPreview').innerHTML = "";
+  document.getElementById('actStepId').value = stepId;
+  const t = data.trips.find(x => x.id === currentTripId);
+  const step = t.steps.find(s => s.id === stepId);
+  if (actId) {
+    const a = (step.activities || []).find(x => x.id === actId);
+    document.getElementById('activityModalTitle').textContent = "Modifier l'activité";
+    document.getElementById('actId').value = a.id;
+    document.getElementById('actName').value = a.name;
+    document.getElementById('actBudget').value = a.budget || "";
+    document.getElementById('actNote').value = a.note || "";
+    document.getElementById('actLat').value = (a.lat != null) ? a.lat : "";
+    document.getElementById('actLng').value = (a.lng != null) ? a.lng : "";
+    actPendingPhotos = [...(a.photos || [])];
+    renderActPhotoPreview();
+  } else {
+    document.getElementById('activityModalTitle').textContent = `Activité — ${step.place}`;
+    document.getElementById('actId').value = "";
+    document.getElementById('actName').value = "";
+    document.getElementById('actBudget').value = "";
+    document.getElementById('actNote').value = "";
+    document.getElementById('actLat').value = "";
+    document.getElementById('actLng').value = "";
+  }
+  hideSuggest(document.getElementById('actSuggest'));
+  document.getElementById('actIdeas').innerHTML = "";
+  showModal('activityOverlay');
+  const la = parseFloat(document.getElementById('actLat').value);
+  const ln = parseFloat(document.getElementById('actLng').value);
+  initActMap(isNaN(la) ? null : la, isNaN(ln) ? null : ln, step.lat, step.lng);
+  if (!actId && step.lat != null) loadActivityIdeas();
+}
+document.getElementById('actPhotos').addEventListener('change', async (ev) => {
+  for (const f of ev.target.files) { actPendingPhotos.push(await fileToDataURL(f, 1000)); }
+  renderActPhotoPreview();
+});
+function renderActPhotoPreview() {
+  document.getElementById('actPhotoPreview').innerHTML = actPendingPhotos
+    .map((p, i) => `<img src="${p}" title="Cliquer pour retirer" onclick="removeActPending(${i})">`).join('');
+}
+function removeActPending(i) { actPendingPhotos.splice(i, 1); renderActPhotoPreview(); }
+async function saveActivity() {
+  const name = document.getElementById('actName').value.trim();
+  if (!name) { alert("Donne un nom à l'activité !"); return; }
+  const t = data.trips.find(x => x.id === currentTripId);
+  const step = t.steps.find(s => s.id === document.getElementById('actStepId').value);
+  if (!step.activities) step.activities = [];
+  const id = document.getElementById('actId').value;
+  let lat = parseFloat(document.getElementById('actLat').value);
+  let lng = parseFloat(document.getElementById('actLng').value);
+  if (isNaN(lat) || isNaN(lng)) {
+    const g = await geocode(name + (step.place ? ', ' + step.place : ''));
+    if (g) { lat = g.lat; lng = g.lng; }
+  }
+  const payload = {
+    name,
+    budget: +document.getElementById('actBudget').value || 0,
+    note: document.getElementById('actNote').value.trim(),
+    lat: isNaN(lat) ? null : lat,
+    lng: isNaN(lng) ? null : lng,
+    photos: [...actPendingPhotos]
+  };
+  if (id) { Object.assign(step.activities.find(a => a.id === id), payload); }
+  else { step.activities.push({ id: uid(), ...payload }); }
+  save();
+  closeModal('activityOverlay');
+  openDetail(currentTripId);
+}
+function deleteActivity(stepId, actId) {
+  if (!confirm("Supprimer cette activité ?")) return;
+  const t = data.trips.find(x => x.id === currentTripId);
+  const step = t.steps.find(s => s.id === stepId);
+  step.activities = (step.activities || []).filter(a => a.id !== actId);
+  save();
+  openDetail(currentTripId);
+}
+
+/* ---------- Utilitaires UI ---------- */
+let scrollLockY = 0;
+function showModal(id) {
+  scrollLockY = window.scrollY || document.documentElement.scrollTop || 0;
+  document.body.classList.add('modal-open');
+  document.body.style.top = `-${scrollLockY}px`;
+  document.getElementById(id).classList.add('show');
+  requestAnimationFrame(() => invalidateOpenMaps());
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+  if (!document.querySelector('.overlay.show')) {
+    document.body.classList.remove('modal-open');
+    document.body.style.top = '';
+    window.scrollTo(0, scrollLockY);
+  }
+  invalidateOpenMaps();
+}
+function invalidateOpenMaps() {
+  setTimeout(() => {
+    if (tripMapInstance) tripMapInstance.invalidateSize();
+    if (stepMapInstance) stepMapInstance.invalidateSize();
+    if (actMapInstance) actMapInstance.invalidateSize();
+  }, 120);
+}
+function lightbox(src) { document.getElementById('lightboxImg').src = src; document.getElementById('lightbox').classList.add('show'); }
+function esc(s) { return (s||"").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- Cartes (Leaflet) ---------- */
+const DARK_TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+const TILE_OPTS = { attribution: '&copy; OpenStreetMap &copy; CARTO', subdomains: 'abcd', maxZoom: 19 };
+function pinIcon(label) {
+  return L.divIcon({ className: 'map-pin', html: `<span>${label}</span>`, iconSize: [30,30], iconAnchor: [15,15], popupAnchor: [0,-15] });
+}
+function actPinIcon() {
+  return L.divIcon({ className: 'act-pin', html: '<span></span>', iconSize: [16,16], iconAnchor: [8,8], popupAnchor: [0,-8] });
+}
+const TRANSPORTS = ['✈️ Avion','🚆 Train','🚗 Voiture','🚌 Bus','🚢 Bateau','🚲 Vélo','🚶 À pied','🏍️ Moto'];
+function segStyle(tr) {
+  tr = tr || '';
+  let dashArray = null;
+  if (tr.includes('Avion')) dashArray = '8 10';
+  else if (tr.includes('Bateau')) dashArray = '2 9';
+  return { color: '#ff6b4a', weight: 4, opacity: .95, dashArray };
+}
+function transportPopup(step) {
+  const opts = TRANSPORTS.map(tr => `<button onclick="setSegmentTransport('${step.id}','${tr}')">${tr}</button>`).join('');
+  return `<div class="seg-pop"><b>Transport jusqu'à ${esc(step.place)}</b><div class="seg-opts">${opts}</div></div>`;
+}
+function setSegmentTransport(stepId, transport) {
+  const t = data.trips.find(x => x.id === currentTripId);
+  const e = t && t.steps.find(s => s.id === stepId);
+  if (!e) return;
+  e.transport = transport;
+  save();
+  openDetail(currentTripId);
+}
+async function geocode(q) {
+  const list = await geocodeSearch(q);
+  return list[0] ? { lat: list[0].lat, lng: list[0].lon } : null;
+}
+function kindEmoji(k) {
+  const m = { museum:'🏛️', viewpoint:'🌄', attraction:'🎡', artwork:'🎨', gallery:'🖼️', zoo:'🦁', theme_park:'🎢', aquarium:'🐠', castle:'🏰', monument:'🗿', memorial:'🗿', ruins:'🏛️', church:'⛪', park:'🌳', garden:'🌷' };
+  return m[k] || '📍';
+}
+async function fetchActivityIdeas(lat, lng) {
+  // API GeoSearch de Wikipédia (CORS autorisé via origin=*) : lieux remarquables autour du point.
+  let networkOk = false;
+  for (const lang of ['fr', 'en']) {
+    try {
+      const url = `https://${lang}.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${lat}%7C${lng}&gsradius=10000&gslimit=50&format=json&origin=*`;
+      const r = await fetch(url);
+      if (!r.ok) continue;
+      networkOk = true;
+      const j = await r.json();
+      const arr = (j.query && j.query.geosearch) || [];
+      if (arr.length) {
+        const seen = new Set();
+        return arr
+          .map(p => ({ name: p.title, lat: p.lat, lng: p.lon, kind: '' }))
+          .filter(a => { if (seen.has(a.name)) return false; seen.add(a.name); return true; })
+          .slice(0, 30);
+      }
+    } catch (e) { /* essaie la langue suivante */ }
+  }
+  return networkOk ? [] : null; // [] = rien trouvé ; null = réseau injoignable
+}
+async function loadActivityIdeas() {
+  const t = data.trips.find(x => x.id === currentTripId);
+  const step = t && t.steps.find(s => s.id === document.getElementById('actStepId').value);
+  const box = document.getElementById('actIdeas');
+  if (!step || step.lat == null || step.lng == null) {
+    box.innerHTML = '<div class="acts-empty">Localise d\'abord la ville (étape) pour avoir des propositions.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="acts-empty">Recherche d\'idées autour de ' + esc(step.place) + '…</div>';
+  currentIdeas = await fetchActivityIdeas(step.lat, step.lng);
+  if (currentIdeas === null) {
+    box.innerHTML = '<div class="acts-empty">⚠️ Service de propositions injoignable. Réessaie via 💡 ou tape le nom à la main.</div>';
+    currentIdeas = [];
+    return;
+  }
+  renderIdeas(currentIdeas);
+}
+function renderIdeas(list) {
+  const box = document.getElementById('actIdeas');
+  if (!list.length) { box.innerHTML = '<div class="acts-empty">Aucune idée trouvée près d\'ici — tape le nom à la main.</div>'; return; }
+  box.innerHTML = list.map((a, i) => `<button type="button" class="idea" data-i="${i}">${kindEmoji(a.kind)} ${esc(a.name)}</button>`).join('');
+  Array.from(box.children).forEach((el, i) => { el.onclick = () => pickIdea(list[i]); });
+}
+function pickIdea(a) {
+  document.getElementById('actName').value = a.name;
+  hideSuggest(document.getElementById('actSuggest'));
+  setActPin(a.lat, a.lng);
+  actMapInstance.setView([a.lat, a.lng], 14);
+}
+
+function fmtPhoton(p) {
+  const locality = p.city || p.town || p.village || p.county || p.state;
+  const parts = [];
+  [p.name, locality, p.country].forEach(v => { if (v && !parts.includes(v)) parts.push(v); });
+  return parts.join(', ');
+}
+async function geocodeSearch(q) {
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=6&lang=fr&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    return (j.features || []).map(f => ({
+      lat: f.geometry.coordinates[1],
+      lon: f.geometry.coordinates[0],
+      display_name: fmtPhoton(f.properties)
+    }));
+  } catch (e) { return []; }
+}
+function hideSuggest(el) { el.classList.add('hidden'); el.innerHTML = ""; }
+function buildSuggest(suggestEl, list, onPick) {
+  if (!list.length) { hideSuggest(suggestEl); return; }
+  suggestEl.innerHTML = list.map(r => `<div role="button">📍 ${esc(r.display_name)}</div>`).join('');
+  suggestEl.classList.remove('hidden');
+  Array.from(suggestEl.children).forEach((el, i) => {
+    const pick = (ev) => {
+      ev.preventDefault();
+      onPick(list[i]);
+      hideSuggest(suggestEl);
+    };
+    el.addEventListener('touchstart', pick, { passive: false });
+    el.addEventListener('mousedown', pick);
+  });
+}
+function attachAutocomplete(inputId, suggestId, hintId, onPick, ctxFn) {
+  const input = document.getElementById(inputId);
+  const sg = document.getElementById(suggestId);
+  let timer = null;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 3) { hideSuggest(sg); return; }
+    if (hintId) document.getElementById(hintId).textContent = "Recherche…";
+    timer = setTimeout(async () => {
+      const ctx = ctxFn ? ctxFn() : '';
+      const list = await geocodeSearch(q + (ctx ? ', ' + ctx : ''));
+      buildSuggest(sg, list, onPick);
+      if (hintId) document.getElementById(hintId).textContent = list.length
+        ? "Choisis un lieu dans la liste 👇"
+        : "Aucune suggestion — précise davantage ou place le repère à la main.";
+    }, 350);
+  });
+  input.addEventListener('blur', () => setTimeout(() => hideSuggest(sg), 200));
+}
+
+/* Carte de l'itinéraire (vue détail) */
+function initTripMap(t) {
+  if (tripMapInstance) { tripMapInstance.remove(); tripMapInstance = null; }
+  const el = document.getElementById('tripMap');
+  if (!el) return;
+  tripMapInstance = L.map(el, { scrollWheelZoom: false, tap: true, touchZoom: true, bounceAtZoomLimits: false });
+  L.tileLayer(DARK_TILES, TILE_OPTS).addTo(tripMapInstance);
+  const nodes = [];
+  if (t.origin && t.origin.lat != null && t.origin.lng != null) {
+    L.marker([t.origin.lat, t.origin.lng], { icon: pinIcon('🏠') }).addTo(tripMapInstance)
+      .bindPopup(`<b>Départ : ${esc(t.origin.place)}</b>`);
+    nodes.push({ ll: [t.origin.lat, t.origin.lng], step: null });
+  }
+  t.steps.forEach((s, i) => {
+    if (s.lat == null || s.lng == null) return;
+    L.marker([s.lat, s.lng], { icon: pinIcon(i+1) }).addTo(tripMapInstance)
+      .bindPopup(`<b>${esc(s.place)}</b><br>🌙 ${s.nights||0} nuit${s.nights>1?'s':''} · 💰 ${euro(stepTotal(s))}<br><button class="pop-btn" onclick="openActivityModal('${s.id}')">+ Activité ici</button>`);
+    nodes.push({ ll: [s.lat, s.lng], step: s });
+  });
+  const lls = nodes.map(n => n.ll);
+  // Traits de transport entre les villes
+  for (let k = 1; k < nodes.length; k++) {
+    const step = nodes[k].step;
+    const line = L.polyline([nodes[k-1].ll, nodes[k].ll], segStyle(step ? step.transport : '')).addTo(tripMapInstance);
+    if (step) {
+      line.bindTooltip(`${step.transport || 'Transport'} → ${esc(step.place)} · clique pour changer`, { sticky: true });
+      line.bindPopup(transportPopup(step), { minWidth: 210 });
+    }
+  }
+  // Marqueurs des activités
+  const actLls = [];
+  t.steps.forEach(s => (s.activities || []).forEach(a => {
+    if (a.lat == null || a.lng == null) return;
+    L.marker([a.lat, a.lng], { icon: actPinIcon() }).addTo(tripMapInstance)
+      .bindPopup(`<b>📌 ${esc(a.name)}</b>${a.budget ? `<br>💰 ${euro(+a.budget)}` : ''}`);
+    actLls.push([a.lat, a.lng]);
+  }));
+  const allPts = lls.concat(actLls);
+  if (allPts.length === 0) { tripMapInstance.setView([20, 0], 2); }
+  else if (allPts.length === 1) { tripMapInstance.setView(allPts[0], 11); }
+  else { tripMapInstance.fitBounds(allPts, { padding: [40, 40], maxZoom: 12 }); }
+  setTimeout(() => tripMapInstance && tripMapInstance.invalidateSize(), 60);
+}
+
+/* Mini-carte du modal étape */
+function initStepMap(lat, lng) {
+  if (stepMapInstance) { stepMapInstance.remove(); stepMapInstance = null; stepMarker = null; }
+  const has = (lat != null && lng != null);
+  stepMapInstance = L.map('stepMap', { tap: true, touchZoom: true, bounceAtZoomLimits: false }).setView(has ? [lat, lng] : [20, 0], has ? 9 : 2);
+  L.tileLayer(DARK_TILES, TILE_OPTS).addTo(stepMapInstance);
+  stepMapInstance.on('click', e => setStepPin(e.latlng.lat, e.latlng.lng));
+  if (has) setStepPin(lat, lng);
+  setTimeout(() => stepMapInstance && stepMapInstance.invalidateSize(), 80);
+}
+function setStepPin(lat, lng) {
+  document.getElementById('stepLat').value = lat;
+  document.getElementById('stepLng').value = lng;
+  if (stepMarker) { stepMarker.setLatLng([lat, lng]); }
+  else {
+    stepMarker = L.marker([lat, lng], { draggable: true, icon: pinIcon('📍') }).addTo(stepMapInstance);
+    stepMarker.on('dragend', () => {
+      const p = stepMarker.getLatLng();
+      document.getElementById('stepLat').value = p.lat;
+      document.getElementById('stepLng').value = p.lng;
+    });
+  }
+}
+function initActMap(pinLat, pinLng, centerLat, centerLng) {
+  if (actMapInstance) { actMapInstance.remove(); actMapInstance = null; actMarker = null; }
+  const hasPin = (pinLat != null && pinLng != null);
+  const center = hasPin ? [pinLat, pinLng] : (centerLat != null ? [centerLat, centerLng] : [20, 0]);
+  const zoom = hasPin ? 14 : (centerLat != null ? 12 : 2);
+  actMapInstance = L.map('actMap', { tap: true, touchZoom: true, bounceAtZoomLimits: false }).setView(center, zoom);
+  L.tileLayer(DARK_TILES, TILE_OPTS).addTo(actMapInstance);
+  actMapInstance.on('click', e => setActPin(e.latlng.lat, e.latlng.lng));
+  if (hasPin) setActPin(pinLat, pinLng);
+  setTimeout(() => actMapInstance && actMapInstance.invalidateSize(), 80);
+}
+function setActPin(lat, lng) {
+  document.getElementById('actLat').value = lat;
+  document.getElementById('actLng').value = lng;
+  if (actMarker) { actMarker.setLatLng([lat, lng]); }
+  else {
+    actMarker = L.marker([lat, lng], { draggable: true, icon: pinIcon('📌') }).addTo(actMapInstance);
+    actMarker.on('dragend', () => {
+      const p = actMarker.getLatLng();
+      document.getElementById('actLat').value = p.lat;
+      document.getElementById('actLng').value = p.lng;
+    });
+  }
+}
+async function geocodeStep() {
+  const place = document.getElementById('stepPlace').value.trim();
+  if (!place) { alert("Écris d'abord un lieu à rechercher."); return; }
+  const t = data.trips.find(x => x.id === currentTripId);
+  const hint = document.getElementById('stepGeoHint');
+  hint.textContent = "Recherche en cours…";
+  const r = await geocode(place + (t && t.dest ? ', ' + t.dest : ''));
+  if (r) {
+    setStepPin(r.lat, r.lng);
+    stepMapInstance.setView([r.lat, r.lng], 10);
+    hint.textContent = "Repère placé ✅ — glisse-le pour ajuster.";
+  } else {
+    hint.textContent = "Lieu introuvable, place le repère à la main sur la carte.";
+  }
+}
+
+renderList();
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', invalidateOpenMaps);
+}
+window.addEventListener('orientationchange', invalidateOpenMaps);
+window.addEventListener('pageshow', invalidateOpenMaps);
+</script>
+</body>
+</html>
